@@ -9,7 +9,7 @@ _(none blocking)_
 ## Low Priority
 
 ### No tests (partly resolved 2026-12-22)
-`npm test` runs `node:test` suites for `22_to_23.ts`, `05_to_06_dev.ts`, the per-environment chains, the pre-run schema version check and its wiring in `runMigration.ts`, `MIGRATION_CHAIN` handling in `config.ts`, and the job's exit status. The transforms from `02_to_03.ts` through `21_to_22.ts` and the `filterSkippedAnalyses` logic in `migrateAndUpdateStudy.ts` still have none. Each transform has clear inputs and outputs, making them straightforward to test in isolation.
+`npm test` runs `node:test` suites for `22_to_23.ts`, `05_to_06_dev.ts`, the per-environment chains, the pre-run schema version check and its wiring in `runMigration.ts`, `MIGRATION_CHAIN` handling in `config.ts`, the job's exit status, and the Ego token reuse check. The transforms from `02_to_03.ts` through `21_to_22.ts` and the `filterSkippedAnalyses` logic in `migrateAndUpdateStudy.ts` still have none. Each transform has clear inputs and outputs, making them straightforward to test in isolation.
 standalone: yes
 
 ### Test files are not type-checked
