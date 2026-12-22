@@ -19,6 +19,7 @@
 
 import * as dotenv from 'dotenv';
 import * as vault from './external/vault';
+import { parseMigrationChainName } from './migration/transforms/consensus_sequence';
 
 import Logger from './logger';
 const logger = Logger('Config');
@@ -70,9 +71,21 @@ export const getSecrets = async (): Promise<Secrets> => {
 	return secrets;
 };
 
+const readMigrationChainName = () => {
+	const result = parseMigrationChainName(process.env.MIGRATION_CHAIN);
+	if (!result.success) {
+		logger.error(...result.errors);
+		throw new Error(result.errors.join(' '));
+	}
+	return result.data;
+};
+
 const config = {
 	ego: {
 		host: process.env.EGO_HOST || '',
+	},
+	migration: {
+		chainName: readMigrationChainName(),
 	},
 	song: {
 		host: process.env.SONG_HOST || '',

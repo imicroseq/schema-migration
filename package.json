@@ -7,7 +7,7 @@
 		"once": "npm run build && npm start",
 		"start": "node dist/index.js",
 		"build": "rm -rf dist && tsc",
-		"test": "echo \"Error: no test specified\" && exit 1"
+		"test": "tsx --test"
 	},
 	"repository": {
 		"type": "git",
@@ -29,7 +29,7 @@
 		"@types/node": "^18.11.0",
 		"@types/node-fetch": "^2.6.2",
 		"@types/url-join": "^4.0.1",
-		"ts-node": "^10.9.1",
+		"tsx": "^4.23.16",
 		"typescript": "^4.8.4"
 	},
 	"dependencies": {
