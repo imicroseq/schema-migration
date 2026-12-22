@@ -11,7 +11,7 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/cancogen-virus-seq/schema-migration.git"
+		"url": "git+https://github.com/imicroseq/schema-migration.git"
 	},
 	"keywords": [
 		"typescript",
@@ -20,9 +20,9 @@
 	"author": "Ontario Institute for Cancer Research",
 	"license": "GPL-3.0",
 	"bugs": {
-		"url": "https://github.com/cancogen-virus-seq/schema-migration/issues"
+		"url": "https://github.com/imicroseq/schema-migration/issues"
 	},
-	"homepage": "https://github.com/cancogen-virus-seq/schema-migration#readme",
+	"homepage": "https://github.com/imicroseq/schema-migration#readme",
 	"devDependencies": {
 		"@types/jsonwebtoken": "^9.0.10",
 		"@types/lodash": "^4.14.186",
