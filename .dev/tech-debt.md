@@ -24,6 +24,10 @@ standalone: yes
 `song/index.ts` calls `logger.info('Fetching analyses from Song', { filters, page })`. The Winston `printf` format used in dev only reads `info.message`; the second argument (the object) is silently dropped. All structured metadata needs to be serialized into the message string to appear in dev logs. Production JSON format is unaffected.
 standalone: yes
 
+### Move to zod 4.6.6 or later
+`zod` must be 4.6.6 or later, which no 3.x release meets. zod 4 changes the schema API, so every transform's `InputSchema`, `picklistCorrections.ts`, and the SONG and EGO response schemas move with it. Done when `npm test` passes on zod 4.6.6 or later.
+standalone: yes
+
 ~~### Fallback to full chain on version-query failure is risky~~: resolved 2026-12-22. The script logs an error and exits 0 before reading any analysis when the version lookup fails or SONG's newest version differs from the selected chain's end version.
 
 ~~### `AnalysisFilters` unused import in `index.ts`~~: removed 2026-06-19
