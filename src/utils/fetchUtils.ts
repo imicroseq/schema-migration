@@ -127,9 +127,10 @@ export const withTimeout =
 		const init = args[1] || {};
 
 		const controller = new AbortController();
+		// Unreferenced, so a request that settled early does not keep the process alive until the timeout
 		const timeoutReference = setTimeout(() => {
 			controller.abort();
-		}, timeout);
+		}, timeout).unref();
 
 		init.signal = controller.signal;
 

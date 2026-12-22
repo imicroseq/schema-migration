@@ -17,7 +17,6 @@
  * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import jwt from 'jsonwebtoken';
 import { Headers } from 'node-fetch';
 import urlJoin from 'url-join';
 import { z as zod } from 'zod';
@@ -29,6 +28,7 @@ import { failure, success } from '../../types/result';
 import { asyncPipe } from '../../structures/pipe';
 import { filterUndefined } from '../../utils/arrayUtils';
 import limitConcurrency from '../../structures/limitConcurrency';
+import { verifyClientToken } from './tokenVerification';
 
 export type EgoConfigOptions = {
 	host: string;
@@ -141,17 +141,14 @@ function createEgoClient(config: EgoConfigOptions) {
 			);
 		}
 
-		try {
-			// jwt.verify throws error if token is invalid
-			if (token && jwt.verify(token, publicKeyResult.data)) {
+		if (token) {
+			const verification = verifyClientToken(token, publicKeyResult.data);
+			if (verification.success) {
 				// Return existing, valid token
-				return success(token);
-			}
-		} catch (e) {
-			if (token) {
-				logger.debug(`JWT has expired`, e);
+				return verification;
 			}
 			// Continue, we'll go fetch another.
+			logger.debug(`JWT is not valid`, ...verification.errors);
 		}
 
 		// fetch new token

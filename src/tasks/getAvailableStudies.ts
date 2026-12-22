@@ -26,7 +26,7 @@ import { Result } from '../types';
  * @returns
  */
 const getAvailableStudies =
-	(songClient: SongClient) =>
+	(songClient: Pick<SongClient, 'listStudies'>) =>
 	(_: void): Promise<Result<string[]>> => {
 		return songClient.listStudies();
 	};

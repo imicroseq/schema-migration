@@ -20,9 +20,7 @@
 import { AnalysisFilters, SongClient } from '../external/song';
 import { Analysis, PagedAnalysisResponse } from '../external/song/types';
 import { asyncPipe, pipe } from '../structures/pipe';
-import consensusSequenceMigrationChain from '../migration/transforms/consensus_sequence';
 import { TransformChain } from '../migration/transform';
-import { CS_NAME } from '../migration/transforms/consensus_sequence/constants';
 
 import { withResultAsync } from '../types/result';
 import migrateAnalyses from './migrateAnalyses';
@@ -34,7 +32,7 @@ import limitConcurrency from '../structures/limitConcurrency';
 import { mapAsync } from '../utils/arrayUtils';
 const logger = Logger('Task', 'migrateAndUpdateStudy');
 
-type MigrationSummary = {
+export type MigrationSummary = {
 	study: string;
 	completed: boolean;
 	counts: {
@@ -50,10 +48,11 @@ type MigrationSummary = {
  * Fetch from song all analyses for a study, one page at a time. As analyses are retrieved
  *  migrate them to the latest schema then request song to update them to the latest verison.
  * @param songClient
+ * @param chain transforms to apply, which must end at the newest schema version registered in SONG
  * @returns function to migrate all analyses in a study using the provided song client
  */
 const migrateAndUpdateStudy =
-	(songClient: SongClient, latestSchemaVersion: number | undefined) =>
+	(songClient: SongClient, chain: TransformChain) =>
 	async (study: string): Promise<MigrationSummary> => {
 		/* ===== State Setup and Summary object ===== */
 		const filters: AnalysisFilters = {
@@ -77,23 +76,12 @@ const migrateAndUpdateStudy =
 		let nextOffset = 0;
 		const pageSize = config.song.pageSize;
 
-		/* ===== Determine active chain (capped at SONG's highest registered schema version) ===== */
-		let activeChain: TransformChain = consensusSequenceMigrationChain;
-		if (latestSchemaVersion !== undefined) {
-			const limitedChainResult = consensusSequenceMigrationChain.to({ name: CS_NAME, version: latestSchemaVersion });
-			if (limitedChainResult.success) {
-				activeChain = limitedChainResult.data;
-			} else {
-				logger.warn(`Could not limit chain to SONG schema version ${latestSchemaVersion}, using full chain`, ...limitedChainResult.errors);
-			}
-		}
-
 		/* ===== Functions to Help Update Each page of Analyses ===== */
 		const filterSkippedAnalyses = (analyses: Analysis[]): Analysis[] => {
 			const filtered = analyses.filter(
 				(analysis) =>
-					analysis.analysisType.version >= activeChain.getStart().version &&
-					analysis.analysisType.version < activeChain.getEnd().version,
+					analysis.analysisType.version >= chain.getStart().version &&
+					analysis.analysisType.version < chain.getEnd().version,
 			);
 			const skipped = analyses.length - filtered.length;
 			summary.counts.skipped += skipped;
@@ -103,7 +91,7 @@ const migrateAndUpdateStudy =
 
 		const applyMigrationsToPage = pipe((page: PagedAnalysisResponse) => page.analyses)
 			.into(filterSkippedAnalyses)
-			.into(migrateAnalyses(activeChain))
+			.into(migrateAnalyses(chain))
 			.build();
 
 		const oneTimeLogger = once((page: PagedAnalysisResponse) => {
