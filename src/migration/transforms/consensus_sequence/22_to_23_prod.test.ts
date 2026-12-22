@@ -19,7 +19,7 @@
 
 import assert from 'node:assert/strict';
 import { suite, test } from 'node:test';
-import transform from './22_to_23';
+import transform from './22_to_23_prod';
 import {
 	buildAnalysis,
 	CONSENSUS_SEQUENCE_NAME,

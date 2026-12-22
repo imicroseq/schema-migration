@@ -23,25 +23,25 @@ import { createTransformChain, Transform, TransformChain } from '../../transform
 import cs2to3 from './02_to_03';
 import cs3to4 from './03_to_04';
 import cs4to5 from './04_to_05';
-import cs5to6 from './05_to_06';
+import cs5to6Prod from './05_to_06_prod';
 import cs5to6Dev from './05_to_06_dev';
-import cs6to7 from './06_to_07';
-import cs7to8 from './07_to_08';
-import cs8to9 from './08_to_09';
-import cs9to10 from './09_to_10';
-import cs10to11 from './10_to_11';
-import cs11to12 from './11_to_12';
-import cs12to13 from './12_to_13';
-import cs13to14 from './13_to_14';
-import cs14to15 from './14_to_15';
-import cs15to16 from './15_to_16';
-import cs16to17 from './16_to_17';
-import cs17to18 from './17_to_18';
-import cs18to19 from './18_to_19';
-import cs19to20 from './19_to_20';
-import cs20to21 from './20_to_21';
-import cs21to22 from './21_to_22';
-import cs22to23 from './22_to_23';
+import cs6to7Prod from './06_to_07_prod';
+import cs7to8Prod from './07_to_08_prod';
+import cs8to9Prod from './08_to_09_prod';
+import cs9to10Prod from './09_to_10_prod';
+import cs10to11Prod from './10_to_11_prod';
+import cs11to12Prod from './11_to_12_prod';
+import cs12to13Prod from './12_to_13_prod';
+import cs13to14Prod from './13_to_14_prod';
+import cs14to15Prod from './14_to_15_prod';
+import cs15to16Prod from './15_to_16_prod';
+import cs16to17Prod from './16_to_17_prod';
+import cs17to18Prod from './17_to_18_prod';
+import cs18to19Prod from './18_to_19_prod';
+import cs19to20Prod from './19_to_20_prod';
+import cs20to21Prod from './20_to_21_prod';
+import cs21to22Prod from './21_to_22_prod';
+import cs22to23Prod from './22_to_23_prod';
 
 /** Each environment's SONG numbers its consensus_sequence schema versions independently, so each has its own chain. */
 export type MigrationChainName = 'dev' | 'prod';
@@ -62,24 +62,24 @@ export const migrationChains: Record<MigrationChainName, TransformChain> = {
 		cs2to3,
 		cs3to4,
 		cs4to5,
-		cs5to6,
-		cs6to7,
-		cs7to8,
-		cs8to9,
-		cs9to10,
-		cs10to11,
-		cs11to12,
-		cs12to13,
-		cs13to14,
-		cs14to15,
-		cs15to16,
-		cs16to17,
-		cs17to18,
-		cs18to19,
-		cs19to20,
-		cs20to21,
-		cs21to22,
-		cs22to23,
+		cs5to6Prod,
+		cs6to7Prod,
+		cs7to8Prod,
+		cs8to9Prod,
+		cs9to10Prod,
+		cs10to11Prod,
+		cs11to12Prod,
+		cs12to13Prod,
+		cs13to14Prod,
+		cs14to15Prod,
+		cs15to16Prod,
+		cs16to17Prod,
+		cs17to18Prod,
+		cs18to19Prod,
+		cs19to20Prod,
+		cs20to21Prod,
+		cs21to22Prod,
+		cs22to23Prod,
 	),
 };
 

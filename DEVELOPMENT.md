@@ -55,11 +55,11 @@ Against production SONG, set `MIGRATION_CHAIN=prod`.
 
 Transforms are chained steps, each responsible for migrating `consensus_sequence` from version N to N+1. They live in [`src/migration/transforms/consensus_sequence/`](src/migration/transforms/consensus_sequence/). Each environment's SONG numbers its schema versions on its own, so each environment has its own chain, selected with `MIGRATION_CHAIN`:
 
-|           | `dev` (the default)                                   | `prod`                                                  |
-| --------- | ----------------------------------------------------- | ------------------------------------------------------- |
-| Steps     | `02_to_03` → `03_to_04` → `04_to_05` → `05_to_06_dev` | `02_to_03` → `03_to_04` → ... → `21_to_22` → `22_to_23` |
-| Starts at | 2                                                     | 2                                                       |
-| Ends at   | 6                                                     | 23                                                      |
+|           | `dev` (the default)                                   | `prod`                                                            |
+| --------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
+| Steps     | `02_to_03` → `03_to_04` → `04_to_05` → `05_to_06_dev` | `02_to_03` → `03_to_04` → ... → `21_to_22_prod` → `22_to_23_prod` |
+| Starts at | 2                                                     | 2                                                                 |
+| Ends at   | 6                                                     | 23                                                                |
 
 The same version number holds different content in each environment. Dev v5 has the content of prod v22, and dev v1 to v4 match nothing in prod:
 
@@ -68,7 +68,7 @@ The same version number holds different content in each environment. Dev v5 has 
 | Before the CIDGOH Pathogen Genomics Package 5.6.5 picklist change | 5   | 22   |
 | With the CIDGOH Pathogen Genomics Package 5.6.5 picklist change   | 6   | 23   |
 
-`05_to_06.ts` belongs to the prod chain only: it rewrites age bins and nulls `host_age`. `05_to_06_dev.ts` and `22_to_23.ts` apply the same picklist change, in [`picklistCorrections.ts`](src/migration/transforms/consensus_sequence/picklistCorrections.ts), under each environment's version labels.
+`05_to_06_prod.ts` belongs to the prod chain only: it rewrites age bins and nulls `host_age`. `05_to_06_dev.ts` and `22_to_23_prod.ts` apply the same picklist change, in [`picklistCorrections.ts`](src/migration/transforms/consensus_sequence/picklistCorrections.ts), under each environment's version labels.
 
 The chains are assembled in [`index.ts`](src/migration/transforms/consensus_sequence/index.ts). Each analysis enters its chain at its current version and exits at the chain's end version.
 
@@ -80,9 +80,9 @@ Each transform file:
 
 ### Adding a new transform
 
-1. Write the test first, in `NN_to_MM.test.ts` beside the transform, and watch it fail
-2. Create `src/migration/transforms/consensus_sequence/NN_to_MM.ts` following the pattern of an existing file
-3. Add it as the last argument to `buildChain(...)` for each environment whose SONG registers that schema version, in `src/migration/transforms/consensus_sequence/index.ts`
+1. Write the test first, in `NN_to_MM_<env>.test.ts` beside the transform, and watch it fail
+2. Create `src/migration/transforms/consensus_sequence/NN_to_MM_<env>.ts`, `<env>` being `dev` or `prod`, on the pattern of an existing step, and import it with the same suffix (`05_to_06_dev.ts` as `cs5to6Dev`, `22_to_23_prod.ts` as `cs22to23Prod`). The two SONGs number their versions differently, so every step after version 5 belongs to one chain; only the shared steps up to version 5 go unsuffixed.
+3. Add it as the last argument to that environment's `buildChain(...)` in `src/migration/transforms/consensus_sequence/index.ts`. A schema change both environments take needs one step in each chain, as the CIDGOH Pathogen Genomics Package 5.6.5 picklist change has
 4. Update the end versions in the tables above and in the README's pre-run check
 
 ### Pre-run check
