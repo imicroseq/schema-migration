@@ -27,7 +27,7 @@ const logger = Logger('Main');
 
 const run = async () => {
 	try {
-		const secrets = await getSecrets();
+		const secrets = getSecrets();
 
 		const songClient = createSongClient({
 			host: config.song.host,

@@ -52,6 +52,9 @@ const configModule = `require(${JSON.stringify(path.join(__dirname, 'config.ts')
 const loadConfig = (environment: Record<string, string>) =>
 	evaluateInChild(`${configModule}.default.migration`, environment);
 
+const readSecrets = (environment: Record<string, string>) =>
+	evaluateInChild(`${configModule}.getSecrets()`, environment);
+
 suite('config', () => {
 	test('selects the dev chain when MIGRATION_CHAIN is unset', () => {
 		const result = loadConfig({});
@@ -74,4 +77,32 @@ suite('config', () => {
 		assert.match(result.stderr, /MIGRATION_CHAIN must be either 'dev' or 'prod'/);
 	});
 
+	suite('getSecrets', () => {
+		test('reads the Ego application credentials from EGO_CLIENT_ID and EGO_CLIENT_SECRET', () => {
+			const result = readSecrets({ EGO_CLIENT_ID: 'client-1', EGO_CLIENT_SECRET: 'secret-1' });
+
+			assert.equal(result.status, 0, result.stderr);
+			assert.deepEqual(JSON.parse(result.stdout), { credentials: { id: 'client-1', secret: 'secret-1' } });
+		});
+
+		test('returns empty credentials when the variables are unset', () => {
+			const result = readSecrets({});
+
+			assert.equal(result.status, 0, result.stderr);
+			assert.deepEqual(JSON.parse(result.stdout), { credentials: { id: '', secret: '' } });
+		});
+
+		test('ignores VAULT_* variables', () => {
+			const result = readSecrets({
+				EGO_CLIENT_ID: 'client-1',
+				EGO_CLIENT_SECRET: 'secret-1',
+				VAULT_ENABLED: 'true',
+				VAULT_SECRETS_PATH: 'secret/path',
+				VAULT_URL: 'http://127.0.0.1:1',
+			});
+
+			assert.equal(result.status, 0, result.stderr);
+			assert.deepEqual(JSON.parse(result.stdout), { credentials: { id: 'client-1', secret: 'secret-1' } });
+		});
+	});
 });

@@ -21,9 +21,7 @@ Internal guide for developers working on this codebase: local setup, environment
 | `SONG_PAGE_SIZE`                      | `100`                                              | Analyses fetched per page per study                                                   |
 | `SONG_CONCURRENT_REQUESTS`            | `5`                                                | Max PATCH requests in flight at once                                                  |
 | `EGO_HOST`                            | `https://ego.dev.virusseq-dataportal.ca/api`       | The `/api` path segment is required                                                   |
-| `EGO_CLIENT_ID` / `EGO_CLIENT_SECRET` | see team vault                                     | Can also be loaded from Vault (see below)                                             |
-| `VAULT_ENABLED`                       | `false`                                            | Set to `true` to load credentials from Vault                                          |
-| `VAULT_SECRETS_PATH`                  | `secret/path/to/credentials`                       | Required when `VAULT_ENABLED=true`                                                    |
+| `EGO_CLIENT_ID` / `EGO_CLIENT_SECRET` | see the team's secret store                        | Injected as environment variables                                                     |
 | `MIGRATION_CHAIN`                     | `dev`                                              | `dev` (the default when unset) or `prod`. Any other value stops the script at startup |
 
 Create a `.env` file at the repo root (not committed):
