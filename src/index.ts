@@ -18,19 +18,16 @@
  */
 
 import config, { getSecrets } from './config';
-import createSongClient, { AnalysisFilters } from './external/song';
-import Logger, { LogLevel } from './logger';
-import limitConcurrency from './structures/limitConcurrency';
-import { asyncPipe } from './structures/pipe';
-import getAvailableStudies from './tasks/getAvailableStudies';
+import createSongClient from './external/song';
+import { migrationChains } from './migration/transforms/consensus_sequence';
+import Logger from './logger';
 import migrateAndUpdateStudy from './tasks/migrateAndUpdateStudy';
-import { mapAsync } from './utils/arrayUtils';
-import { pipeLog } from './utils/pipeUtils';
+import { reportRunEnd, runMigration } from './tasks/runMigration';
 const logger = Logger('Main');
 
 const run = async () => {
 	try {
-		const secrets = await getSecrets();
+		const secrets = getSecrets();
 
 		const songClient = createSongClient({
 			host: config.song.host,
@@ -48,38 +45,26 @@ const run = async () => {
 		logger.info(`Beginning Migration Script`);
 		logger.info(`Song`, config.song.host);
 		logger.info(`Ego`, config.ego.host);
-		logger.info(`Migration Version`, config.migration.use14 ? 14 : 13);
 
-		/**
-		 * 1. Get all studies
-		 * 2. Perform migration for all analyses in each study
-		 *    - limit this to one study at a time
-		 * 3. Log results and check for completion.
-		 */
-
-		const limitedMigrateStudy = limitConcurrency(1, migrateAndUpdateStudy(songClient));
-
-		const summary = await asyncPipe(getAvailableStudies(songClient))
-			// .into(pipeLog(logger, LogLevel.DEBUG, 'Available Studies'))
-			// .into((studies) => (studyFilter.length ? studies.filter((study) => studyFilter.includes(study)) : studies))
-			.into(pipeLog(logger, LogLevel.DEBUG, 'Studies to Migrate'))
-			.await(mapAsync(limitedMigrateStudy))
-			.into(pipeLog(logger, LogLevel.INFO, 'Summary'))
-			.run();
-
-		if (summary.success) {
-			const failures = summary.data.filter((study) => !study.completed).map((study) => study.study);
-			if (failures.length) {
-				// Some of our studies didn't complete, may need to run again
-				logger.warn('Some studies did not complete, we may need to repeat the migration pipeline', failures);
-			}
+		const chainName = config.migration.chainName;
+		const chain = migrationChains[chainName];
+		const outcome = await runMigration({
+			chain,
+			chainName,
+			logger,
+			migrateStudy: migrateAndUpdateStudy(songClient, chain),
+			songClient,
+		});
+		if (!outcome.success) {
+			// The failure is logged. The job exits 0 so Kubernetes does not respawn the pod.
+			return;
 		}
 
-		logger.info('Migration pipeline completed without error.');
+		reportRunEnd(logger, outcome.data);
 	} catch (e) {
 		logger.error(`Uncaught error during pipeline execution`, e);
-		// Throw the error so our job reports as failed
-		process.exit(1);
+		// A non-zero exit status makes the job report as failed
+		process.exitCode = 1;
 	} finally {
 		logger.info('All done! Exiting!');
 	}

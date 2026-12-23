@@ -18,7 +18,7 @@
  */
 
 import * as dotenv from 'dotenv';
-import * as vault from './external/vault';
+import { parseMigrationChainName } from './migration/transforms/consensus_sequence';
 
 import Logger from './logger';
 const logger = Logger('Config');
@@ -32,61 +32,36 @@ type Secrets = {
 		secret: string;
 	};
 };
-/*
-credentials: {
-    id: process.env.EGO_CLIENT_ID || '',
-    secret: process.env.EGO_CLIENT_SECRET || '',
-  },*/
-let secrets: Secrets | undefined = undefined;
 
-const loadVaultSecrets = async () => {
-	const vaultEnabled = process.env.VAULT_ENABLED === 'true';
-	let secrets: any = {};
+/** The Ego application credentials, read from the environment. */
+export const getSecrets = (): Secrets => ({
+	credentials: {
+		id: process.env.EGO_CLIENT_ID || '',
+		secret: process.env.EGO_CLIENT_SECRET || '',
+	},
+});
 
-	/** Vault */
-	if (vaultEnabled) {
-		if (process.env.VAULT_ENABLED && process.env.VAULT_ENABLED === 'true') {
-			if (!process.env.VAULT_SECRETS_PATH) {
-				logger.error('Path to secrets not specified but vault is enabled');
-				throw new Error('Path to secrets not specified but vault is enabled');
-			}
-			try {
-				secrets = await vault.loadSecret(process.env.VAULT_SECRETS_PATH);
-			} catch (err) {
-				logger.error('Failed to load secrets from vault.', err);
-				throw err;
-			}
-		}
+const readMigrationChainName = () => {
+	const result = parseMigrationChainName(process.env.MIGRATION_CHAIN);
+	if (!result.success) {
+		logger.error(...result.errors);
+		throw new Error(result.errors.join(' '));
 	}
-	return secrets;
-};
-
-export const getSecrets = async (): Promise<Secrets> => {
-	if (secrets) {
-		return secrets;
-	}
-	const vaultSecrets = await loadVaultSecrets();
-	secrets = {
-		credentials: {
-			id: vaultSecrets.EGO_CLIENT_ID || process.env.EGO_CLIENT_ID || '',
-			secret: vaultSecrets.EGO_CLIENT_SECRET || process.env.EGO_CLIENT_SECRET || '',
-		},
-	};
-	return secrets;
+	return result.data;
 };
 
 const config = {
 	ego: {
 		host: process.env.EGO_HOST || '',
 	},
+	migration: {
+		chainName: readMigrationChainName(),
+	},
 	song: {
 		host: process.env.SONG_HOST || '',
 		name: process.env.SONG_ENV,
 		pageSize: Number(process.env.SONG_PAGE_SIZE) || 100,
 		maxConcurrent: Number(process.env.SONG_CONCURRENT_REQUESTS) || 5,
-	},
-	migration: {
-		use14: process.env.MIGRATION_CHAIN === 'prod' ? false : true, // do not use migration 13to14 in prod, only needed in dev.
 	},
 };
 export default config;
