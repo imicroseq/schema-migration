@@ -23,25 +23,36 @@ import { Logger } from '../logger';
 import { migrationChains } from '../migration/transforms/consensus_sequence';
 import { Result } from '../types';
 import { failure, success } from '../types/result';
+import { unknownToString } from '../utils/typeUtils';
 import { MigrationSummary } from './migrateAndUpdateStudy';
-import { runMigration } from './runMigration';
+import { reportRunEnd, runMigration } from './runMigration';
 
-const buildSummary = (study: string): MigrationSummary => ({
-	completed: true,
-	counts: { error: 0, processed: 0, skipped: 0, successful: 0, total: 0 },
+const buildSummary = (study: string, error: number = 0, completed: boolean = true): MigrationSummary => ({
+	completed,
+	counts: { error, processed: error + 5, skipped: 0, successful: 5, total: error + 5 },
 	study,
 });
 
 /** Stand-ins for the SONG client and the study migration, recording the order of their calls. */
-const buildHarness = (songVersion: Result<number>) => {
+type HarnessOptions = {
+	errorsByStudy?: Record<string, number>;
+	incompleteStudies?: string[];
+	studies?: Result<string[]>;
+};
+
+const buildHarness = (songVersion: Result<number>, options: HarnessOptions = {}) => {
+	const { errorsByStudy = {}, incompleteStudies = [], studies = success(['STUDY-A', 'STUDY-B']) } = options;
 	const calls: string[] = [];
 	const errorLogs: unknown[][] = [];
+	const infoLogs: unknown[][] = [];
 	const logger: Logger = {
 		debug: () => undefined,
 		error: (...messages) => {
 			errorLogs.push(messages);
 		},
-		info: () => undefined,
+		info: (...messages) => {
+			infoLogs.push(messages);
+		},
 		log: () => undefined,
 		warn: () => undefined,
 	};
@@ -52,20 +63,20 @@ const buildHarness = (songVersion: Result<number>) => {
 		},
 		listStudies: async () => {
 			calls.push('listStudies');
-			return success(['STUDY-A', 'STUDY-B']);
+			return studies;
 		},
 	};
 	const migrateStudy = async (study: string) => {
 		calls.push(`migrateStudy:${study}`);
-		return buildSummary(study);
+		return buildSummary(study, errorsByStudy[study], !incompleteStudies.includes(study));
 	};
-	return { calls, errorLogs, logger, migrateStudy, songClient };
+	return { calls, errorLogs, infoLogs, logger, migrateStudy, songClient };
 };
 
 suite('runMigration', () => {
 	suite('when SONG newest version equals the version the chain ends at', () => {
 		test('checks the version, then lists the studies, then migrates each study in order', async () => {
-			const { calls, logger, migrateStudy, songClient } = buildHarness(success(23));
+			const { calls, logger, migrateStudy, songClient } = buildHarness(success(24));
 
 			const result = await runMigration({
 				chain: migrationChains.prod,
@@ -84,8 +95,8 @@ suite('runMigration', () => {
 			]);
 		});
 
-		test('runs the dev chain against dev version 6', async () => {
-			const { logger, migrateStudy, songClient } = buildHarness(success(6));
+		test('runs the dev chain against dev version 7', async () => {
+			const { logger, migrateStudy, songClient } = buildHarness(success(7));
 
 			const result = await runMigration({
 				chain: migrationChains.dev,
@@ -121,7 +132,7 @@ suite('runMigration', () => {
 			await runMigration({ chain: migrationChains.prod, chainName: 'prod', logger, migrateStudy, songClient });
 
 			assert.equal(errorLogs.length, 1);
-			assert.match(JSON.stringify(errorLogs[0]), /"chainEndVersion":23.*"chainName":"prod".*"songVersion":22/);
+			assert.match(JSON.stringify(errorLogs[0]), /"chainEndVersion":24.*"chainName":"prod".*"songVersion":22/);
 		});
 
 		test('reports failure when the dev chain meets the prod version', async () => {
@@ -162,7 +173,162 @@ suite('runMigration', () => {
 			await runMigration({ chain: migrationChains.prod, chainName: 'prod', logger, migrateStudy, songClient });
 
 			assert.equal(errorLogs.length, 1);
-			assert.match(JSON.stringify(errorLogs[0]), /"chainEndVersion":23.*"chainName":"prod".*"songVersion":null/);
+			assert.match(JSON.stringify(errorLogs[0]), /"chainEndVersion":24.*"chainName":"prod".*"songVersion":null/);
 		});
+	});
+});
+
+suite('runMigration outcome', () => {
+	test('reports no failed analyses and no unfinished studies when every update succeeded', async () => {
+		const { logger, migrateStudy, songClient } = buildHarness(success(24));
+
+		const result = await runMigration({
+			chain: migrationChains.prod,
+			chainName: 'prod',
+			logger,
+			migrateStudy,
+			songClient,
+		});
+
+		assert.deepEqual(result, { success: true, data: { failedAnalyses: 0, incompleteStudies: [] } });
+	});
+
+	test('reports the failed analyses summed over every study', async () => {
+		const { logger, migrateStudy, songClient } = buildHarness(success(24), {
+			errorsByStudy: { 'STUDY-A': 893, 'STUDY-B': 7 },
+		});
+
+		const result = await runMigration({
+			chain: migrationChains.prod,
+			chainName: 'prod',
+			logger,
+			migrateStudy,
+			songClient,
+		});
+
+		assert.deepEqual(result, { success: true, data: { failedAnalyses: 900, incompleteStudies: [] } });
+	});
+
+	test('names the studies that did not finish', async () => {
+		const { logger, migrateStudy, songClient } = buildHarness(success(24), { incompleteStudies: ['STUDY-B'] });
+
+		const result = await runMigration({
+			chain: migrationChains.prod,
+			chainName: 'prod',
+			logger,
+			migrateStudy,
+			songClient,
+		});
+
+		assert.deepEqual(result, { success: true, data: { failedAnalyses: 0, incompleteStudies: ['STUDY-B'] } });
+	});
+
+	test('keeps migrating the other studies and counts a study that throws as unfinished', async () => {
+		const { errorLogs, logger, songClient } = buildHarness(success(24), {
+			studies: success(['STUDY-A', 'STUDY-B', 'STUDY-C']),
+		});
+		const finished: string[] = [];
+		const migrateStudy = async (study: string) => {
+			await new Promise((resolve) => setImmediate(resolve));
+			if (study === 'STUDY-B') {
+				throw new Error('connection reset');
+			}
+			finished.push(study);
+			return buildSummary(study, 1);
+		};
+
+		const result = await runMigration({
+			chain: migrationChains.prod,
+			chainName: 'prod',
+			logger,
+			migrateStudy,
+			songClient,
+		});
+
+		assert.deepEqual(result, { success: true, data: { failedAnalyses: 2, incompleteStudies: ['STUDY-B'] } });
+		assert.deepEqual(finished, ['STUDY-A', 'STUDY-C']);
+		assert.equal(errorLogs.length, 1);
+		assert.match(errorLogs[0].map(unknownToString).join(' - '), /STUDY-B.*connection reset/);
+	});
+
+	test('reports failure and logs the error when the studies cannot be listed', async () => {
+		const { calls, errorLogs, infoLogs, logger, migrateStudy, songClient } = buildHarness(success(24), {
+			studies: failure('request to SONG timed out'),
+		});
+
+		const result = await runMigration({
+			chain: migrationChains.prod,
+			chainName: 'prod',
+			logger,
+			migrateStudy,
+			songClient,
+		});
+
+		assert.equal(result.success, false);
+		assert.deepEqual(calls, ['getLatestSchemaVersion:consensus_sequence', 'listStudies']);
+		assert.equal(errorLogs.length, 1);
+		assert.match(JSON.stringify(errorLogs[0]), /request to SONG timed out/);
+		assert.equal(
+			infoLogs.some((messages) => JSON.stringify(messages).includes('completed without error')),
+			false,
+		);
+	});
+});
+
+suite('reportRunEnd', () => {
+	const buildRecordingLogger = () => {
+		const errorLogs: string[] = [];
+		const infoLogs: string[] = [];
+		const logger: Logger = {
+			debug: () => undefined,
+			error: (...messages) => {
+				errorLogs.push(messages.join(' '));
+			},
+			info: (...messages) => {
+				infoLogs.push(messages.join(' '));
+			},
+			log: () => undefined,
+			warn: () => undefined,
+		};
+		return { errorLogs, infoLogs, logger };
+	};
+
+	test('logs one error giving the number of failed analyses when any failed, and no completion line', () => {
+		const { errorLogs, infoLogs, logger } = buildRecordingLogger();
+
+		reportRunEnd(logger, { failedAnalyses: 893, incompleteStudies: [] });
+
+		assert.deepEqual(errorLogs, [
+			'Migration pipeline completed with failures. Failed analyses: 893. Unfinished studies: none.',
+		]);
+		assert.deepEqual(infoLogs, []);
+	});
+
+	test('reads a single failed analysis without a plural', () => {
+		const { errorLogs, logger } = buildRecordingLogger();
+
+		reportRunEnd(logger, { failedAnalyses: 1, incompleteStudies: [] });
+
+		assert.match(errorLogs[0], /Failed analyses: 1\./);
+	});
+
+	test('logs one error naming the unfinished studies even when no analysis failed', () => {
+		const { errorLogs, infoLogs, logger } = buildRecordingLogger();
+
+		reportRunEnd(logger, { failedAnalyses: 0, incompleteStudies: ['STUDY-A', 'STUDY-B'] });
+
+		assert.deepEqual(errorLogs, [
+			'Migration pipeline completed with failures. Failed analyses: 0. Unfinished studies: STUDY-A, STUDY-B.',
+		]);
+		assert.deepEqual(infoLogs, []);
+	});
+
+	test('logs the completion line and no error when no analysis failed', () => {
+		const { errorLogs, infoLogs, logger } = buildRecordingLogger();
+
+		reportRunEnd(logger, { failedAnalyses: 0, incompleteStudies: [] });
+
+		assert.deepEqual(errorLogs, []);
+		assert.deepEqual(infoLogs, ['Migration pipeline completed without error.']);
 	});
 });

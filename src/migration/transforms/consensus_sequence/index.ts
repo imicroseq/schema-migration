@@ -24,7 +24,7 @@ import cs2to3 from './02_to_03';
 import cs3to4 from './03_to_04';
 import cs4to5 from './04_to_05';
 import cs5to6Prod from './05_to_06_prod';
-import cs5to6Dev from './05_to_06_dev';
+import cs5to7Dev from './05_to_07_dev';
 import cs6to7Prod from './06_to_07_prod';
 import cs7to8Prod from './07_to_08_prod';
 import cs8to9Prod from './08_to_09_prod';
@@ -41,7 +41,7 @@ import cs18to19Prod from './18_to_19_prod';
 import cs19to20Prod from './19_to_20_prod';
 import cs20to21Prod from './20_to_21_prod';
 import cs21to22Prod from './21_to_22_prod';
-import cs22to23Prod from './22_to_23_prod';
+import cs22to24Prod from './22_to_24_prod';
 
 /** Each environment's SONG numbers its consensus_sequence schema versions independently, so each has its own chain. */
 export type MigrationChainName = 'dev' | 'prod';
@@ -56,7 +56,7 @@ const buildChain = (name: MigrationChainName, ...transforms: Transform[]): Trans
 
 /** The migration chain for each environment, ending at the version registered in that environment's SONG. */
 export const migrationChains: Record<MigrationChainName, TransformChain> = {
-	dev: buildChain('dev', cs2to3, cs3to4, cs4to5, cs5to6Dev),
+	dev: buildChain('dev', cs2to3, cs3to4, cs4to5, cs5to7Dev),
 	prod: buildChain(
 		'prod',
 		cs2to3,
@@ -79,7 +79,7 @@ export const migrationChains: Record<MigrationChainName, TransformChain> = {
 		cs19to20Prod,
 		cs20to21Prod,
 		cs21to22Prod,
-		cs22to23Prod,
+		cs22to24Prod,
 	),
 };
 

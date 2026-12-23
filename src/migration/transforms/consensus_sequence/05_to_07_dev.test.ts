@@ -19,7 +19,7 @@
 
 import assert from 'node:assert/strict';
 import { suite, test } from 'node:test';
-import transform from './05_to_06_dev';
+import transform from './05_to_07_dev';
 import {
 	buildAnalysis,
 	CONSENSUS_SEQUENCE_NAME,
@@ -29,7 +29,7 @@ import {
 } from '../../../../testing/fixtures/analysis';
 
 const START_VERSION = 5;
-const END_VERSION = 6;
+const END_VERSION = 7;
 
 const migrate = (fields: Record<string, unknown>, version: number = START_VERSION) => {
 	const result = transform.apply(buildAnalysis(version, fields));
@@ -37,7 +37,7 @@ const migrate = (fields: Record<string, unknown>, version: number = START_VERSIO
 	return withSections(result.data);
 };
 
-suite('consensus_sequence 5 to 6 transform on the dev chain', () => {
+suite('consensus_sequence 5 to 7 transform on the dev chain', () => {
 	suite('sample_collection.sample_collected_by', () => {
 		CORRECTED_SAMPLE_COLLECTED_BY.forEach(([oldValue, newValue]) => {
 			test(`maps "${oldValue}" to "${newValue}"`, () => {

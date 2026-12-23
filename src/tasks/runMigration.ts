@@ -40,6 +40,14 @@ export type MigrationRun = {
 	songClient: Pick<SongClient, 'getLatestSchemaVersion' | 'listStudies'>;
 };
 
+/** What a finished migration run reports. */
+export type MigrationOutcome = {
+	/** The analyses whose update failed, summed over every study. */
+	failedAnalyses: number;
+	/** The studies that did not finish, so the pipeline may need to run again. */
+	incompleteStudies: string[];
+};
+
 const logAndPass =
 	<T>(log: (data: T) => void) =>
 	(data: T): Result<T> => {
@@ -50,7 +58,7 @@ const logAndPass =
 /**
  * Check that the chain ends at the schema version registered in SONG, then migrate every study, one at a
  * time. No study is listed and no analysis is read unless the check passes.
- * @returns a failure when the check fails, after logging it
+ * @returns a failure, after logging it, when the check fails or the pipeline cannot list or migrate the studies; otherwise the failed analyses and unfinished studies
  */
 export const runMigration = async ({
 	chain,
@@ -58,7 +66,7 @@ export const runMigration = async ({
 	logger,
 	migrateStudy,
 	songClient,
-}: MigrationRun): Promise<Result<void>> => {
+}: MigrationRun): Promise<Result<MigrationOutcome>> => {
 	const chainEndVersion = chain.getEnd().version;
 	const songVersion = await songClient.getLatestSchemaVersion(CS_NAME);
 	const schemaVersionCheck = checkSchemaVersion({ chainEndVersion, chainName, songVersion });
@@ -74,6 +82,19 @@ export const runMigration = async ({
 	}
 	logger.info('Schema version check passed', schemaVersionCheck.data);
 
+	const migrateStudyOrLeaveIncomplete = async (study: string): Promise<MigrationSummary> => {
+		try {
+			return await migrateStudy(study);
+		} catch (error) {
+			logger.error(`Migration of study ${study} threw an error`, error);
+			return {
+				completed: false,
+				counts: { error: 0, processed: 0, skipped: 0, successful: 0, total: 0 },
+				study,
+			};
+		}
+	};
+
 	/**
 	 * 1. Get all studies
 	 * 2. Perform migration for all analyses in each study
@@ -82,17 +103,33 @@ export const runMigration = async ({
 	 */
 	const summary = await asyncPipe(getAvailableStudies(songClient))
 		.into(logAndPass((studies: string[]) => logger.debug('Studies to Migrate', studies)))
-		.await(mapAsync(limitConcurrency(1, migrateStudy)))
+		.await(mapAsync(limitConcurrency(1, migrateStudyOrLeaveIncomplete)))
 		.into(logAndPass((summaries: MigrationSummary[]) => logger.info('Summary', summaries)))
 		.run();
 
-	if (summary.success) {
-		const failures = summary.data.filter((study) => !study.completed).map((study) => study.study);
-		if (failures.length) {
-			// Some of our studies didn't complete, may need to run again
-			logger.warn('Some studies did not complete, we may need to repeat the migration pipeline', failures);
-		}
+	if (!summary.success) {
+		logger.error('Migration pipeline did not finish', summary.errors);
+		return failure(...summary.errors);
 	}
 
-	return success(undefined);
+	return success({
+		failedAnalyses: summary.data.reduce((total, study) => total + study.counts.error, 0),
+		incompleteStudies: summary.data.filter((study) => !study.completed).map((study) => study.study),
+	});
+};
+
+/**
+ * Log how a run ended: one error line giving the number of failed analyses and naming the unfinished
+ * studies when there are any of either, otherwise the completion line. It never changes the exit status, so a CronJob does not respawn the pod.
+ */
+export const reportRunEnd = (logger: Logger, { failedAnalyses, incompleteStudies }: MigrationOutcome): void => {
+	if (failedAnalyses > 0 || incompleteStudies.length > 0) {
+		logger.error(
+			`Migration pipeline completed with failures. Failed analyses: ${failedAnalyses}. Unfinished studies: ${
+				incompleteStudies.length > 0 ? incompleteStudies.join(', ') : 'none'
+			}.`,
+		);
+	} else {
+		logger.info('Migration pipeline completed without error.');
+	}
 };

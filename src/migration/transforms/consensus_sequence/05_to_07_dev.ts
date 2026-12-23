@@ -27,7 +27,8 @@ import { CS_NAME } from './constants';
 import { correctPicklistValues, PicklistContainersSchema } from './picklistCorrections';
 
 /*
- * Version 5 to 6 Transform (dev)
+ * Version 5 to 7 Transform (dev)
+ * - Skips version 6, which is registered in SONG but cannot be validated against, so no analysis can be at it
  * - Corrected picklist values from CIDGOH Pathogen Genomics Package 5.6.5, see picklistCorrections.ts
  */
 
@@ -43,10 +44,10 @@ const matchesInputSchema = (input: Analysis): input is Analysis & InputSchema =>
 
 const transform = (analysis: Analysis): Result<Analysis> => {
 	if (!matchesInputSchema(analysis)) {
-		return failure('Provided analysis does not match the version 5 schema and cannot be migrated to version 6');
+		return failure('Provided analysis does not match the version 5 schema and cannot be migrated to version 7');
 	}
 
 	return success(correctPicklistValues(_.cloneDeep(analysis)));
 };
 
-export default defineTransform({ start: { name: CS_NAME, version: 5 }, end: { name: CS_NAME, version: 6 } }, transform);
+export default defineTransform({ start: { name: CS_NAME, version: 5 }, end: { name: CS_NAME, version: 7 } }, transform);

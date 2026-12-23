@@ -27,7 +27,8 @@ import { CS_NAME } from './constants';
 import { correctPicklistValues, PicklistContainersSchema } from './picklistCorrections';
 
 /*
- * Version 22 to 23 Transform (prod)
+ * Version 22 to 24 Transform (prod)
+ * - Skips version 23, which is registered in SONG but cannot be validated against, so no analysis can be at it
  * - Corrected picklist values from CIDGOH Pathogen Genomics Package 5.6.5, see picklistCorrections.ts
  */
 
@@ -43,13 +44,13 @@ const matchesInputSchema = (input: Analysis): input is Analysis & InputSchema =>
 
 const transform = (analysis: Analysis): Result<Analysis> => {
 	if (!matchesInputSchema(analysis)) {
-		return failure('Provided analysis does not match the version 22 schema and cannot be migrated to version 23');
+		return failure('Provided analysis does not match the version 22 schema and cannot be migrated to version 24');
 	}
 
 	return success(correctPicklistValues(_.cloneDeep(analysis)));
 };
 
 export default defineTransform(
-	{ start: { name: CS_NAME, version: 22 }, end: { name: CS_NAME, version: 23 } },
+	{ start: { name: CS_NAME, version: 22 }, end: { name: CS_NAME, version: 24 } },
 	transform,
 );

@@ -22,7 +22,7 @@ import createSongClient from './external/song';
 import { migrationChains } from './migration/transforms/consensus_sequence';
 import Logger from './logger';
 import migrateAndUpdateStudy from './tasks/migrateAndUpdateStudy';
-import { runMigration } from './tasks/runMigration';
+import { reportRunEnd, runMigration } from './tasks/runMigration';
 const logger = Logger('Main');
 
 const run = async () => {
@@ -60,7 +60,7 @@ const run = async () => {
 			return;
 		}
 
-		logger.info('Migration pipeline completed without error.');
+		reportRunEnd(logger, outcome.data);
 	} catch (e) {
 		logger.error(`Uncaught error during pipeline execution`, e);
 		// A non-zero exit status makes the job report as failed

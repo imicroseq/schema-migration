@@ -56,12 +56,12 @@ suite('parseMigrationChainName', () => {
 
 suite('migrationChains', () => {
 	suite('prod', () => {
-		test('starts at version 2 and ends at version 23', () => {
+		test('starts at version 2 and ends at version 24', () => {
 			assert.deepEqual(migrationChains.prod.getStart(), versionOf(2));
-			assert.deepEqual(migrationChains.prod.getEnd(), versionOf(23));
+			assert.deepEqual(migrationChains.prod.getEnd(), versionOf(24));
 		});
 
-		test('migrates an analysis at version 22 to version 23 and corrects the picklist values', () => {
+		test('migrates an analysis at version 22 to version 24 and corrects the picklist values', () => {
 			const input = buildAnalysis(22, {
 				pathogen_diagnostic_testing: { gene_name: 'nsp5 ' },
 				sample_collection: { sample_collected_by: 'Nunuvut' },
@@ -72,12 +72,16 @@ suite('migrationChains', () => {
 			const result = sliced.data.apply(input);
 
 			assert.ok(result.success);
-			assert.deepEqual(result.data.analysisType, versionOf(23));
+			assert.deepEqual(result.data.analysisType, versionOf(24));
 			assert.equal(withSections(result.data).pathogen_diagnostic_testing.gene_name, 'nsp5');
 			assert.equal(withSections(result.data).sample_collection.sample_collected_by, 'Nunavut');
 		});
 
-		test('has no step from version 23', () => {
+		test('has no step from version 24', () => {
+			assert.equal(migrationChains.prod.from(versionOf(24)).success, false);
+		});
+
+		test('has no step from version 23, which no analysis holds', () => {
 			assert.equal(migrationChains.prod.from(versionOf(23)).success, false);
 		});
 
@@ -97,12 +101,12 @@ suite('migrationChains', () => {
 	});
 
 	suite('dev', () => {
-		test('starts at version 2 and ends at version 6', () => {
+		test('starts at version 2 and ends at version 7', () => {
 			assert.deepEqual(migrationChains.dev.getStart(), versionOf(2));
-			assert.deepEqual(migrationChains.dev.getEnd(), versionOf(6));
+			assert.deepEqual(migrationChains.dev.getEnd(), versionOf(7));
 		});
 
-		test('keeps host_age and host_age_bin when migrating an analysis at version 5 to version 6', () => {
+		test('keeps host_age and host_age_bin when migrating an analysis at version 5 to version 7', () => {
 			const input = buildAnalysis(5, { host: { host_age: 95, host_age_bin: '90 - 99' } });
 
 			const sliced = migrationChains.dev.from(versionOf(5));
@@ -110,7 +114,7 @@ suite('migrationChains', () => {
 			const result = sliced.data.apply(input);
 
 			assert.ok(result.success);
-			assert.deepEqual(result.data.analysisType, versionOf(6));
+			assert.deepEqual(result.data.analysisType, versionOf(7));
 			assert.equal(withSections(result.data).host.host_age, 95);
 			assert.equal(withSections(result.data).host.host_age_bin, '90 - 99');
 		});
@@ -130,7 +134,7 @@ suite('migrationChains', () => {
 			assert.equal(withSections(result.data).sample_collection.sample_collected_by, 'Nunavut');
 		});
 
-		test('migrates an analysis at version 2 through to version 6', () => {
+		test('migrates an analysis at version 2 through to version 7', () => {
 			const input = buildAnalysis(2, {
 				host: { host_age: 95, host_age_bin: '90 - 99' },
 				sample_collection: { fasta_header_name: 'hCoV-19/canada/ON-1/2021', sample_collected_by: 'Nunuvut' },
@@ -139,12 +143,16 @@ suite('migrationChains', () => {
 			const result = migrationChains.dev.apply(input);
 
 			assert.ok(result.success);
-			assert.deepEqual(result.data.analysisType, versionOf(6));
+			assert.deepEqual(result.data.analysisType, versionOf(7));
 			assert.equal(withSections(result.data).host.host_age, 95);
 			assert.equal(withSections(result.data).sample_collection.sample_collected_by, 'Nunavut');
 		});
 
-		test('has no step from version 6', () => {
+		test('has no step from version 7', () => {
+			assert.equal(migrationChains.dev.from(versionOf(7)).success, false);
+		});
+
+		test('has no step from version 6, which no analysis holds', () => {
 			assert.equal(migrationChains.dev.from(versionOf(6)).success, false);
 		});
 	});
